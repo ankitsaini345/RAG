@@ -15,12 +15,21 @@ class Settings(BaseSettings):
     API_VERSION: str = "1.0.0"
     DEBUG: bool = Field(default=False, alias="DEBUG")
     
+    # LLM Provider Configuration
+    LLM_PROVIDER: str = Field(default="openai", alias="LLM_PROVIDER")  # "openai" or "vertex_ai"
+    
     # OpenAI Configuration
     OPENAI_API_KEY: str = Field(default="", alias="OPENAI_API_KEY")
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     OPENAI_GPT_MODEL: str = "gpt-4-turbo"
     OPENAI_MAX_TOKENS: int = 2048
     OPENAI_TEMPERATURE: float = 0.7
+    
+    # Vertex AI Configuration
+    VERTEX_AI_PROJECT_ID: str = Field(default="", alias="VERTEX_AI_PROJECT_ID")
+    VERTEX_AI_LOCATION: str = Field(default="us-central1", alias="VERTEX_AI_LOCATION")
+    VERTEX_AI_MODEL: str = "chat-bison"
+    VERTEX_AI_EMBEDDING_MODEL: str = "textembedding-gecko"
     
     # Database Configuration
     CHROMA_PERSIST_DIR: str = "./chroma_db"

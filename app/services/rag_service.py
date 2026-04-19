@@ -4,12 +4,12 @@ RAG (Retrieval-Augmented Generation) service.
 import time
 from datetime import datetime
 from typing import List, Dict
-from openai import OpenAI
 from app.core.logger import logger
 from app.core.config import settings
 from app.core.exceptions import OpenAIError
 from app.core.models import QueryResponse, SourceCitation
 from app.services.vector_db_service import VectorDBService
+from app.services.llm_providers.factory import get_llm_provider
 
 
 class RAGService:
@@ -17,15 +17,13 @@ class RAGService:
     
     def __init__(self):
         """Initialize RAG service."""
-        self.client = OpenAI(api_key=settings.OPENAI_API_KEY)
-        if not settings.OPENAI_API_KEY:
-            logger.warning("OpenAI API key not set!")
+        self.llm_provider = get_llm_provider()
         self.vector_db = VectorDBService()
-        logger.info("Initialized RAG service")
+        logger.info(f"Initialized RAG service with {settings.LLM_PROVIDER} provider")
     
     def generate_embeddings(self, texts: List[str]) -> List[List[float]]:
         """
-        Generate embeddings using OpenAI.
+        Generate embeddings using configured LLM provider.
         
         Args:
             texts: List of texts to embed
@@ -34,14 +32,7 @@ class RAGService:
             List of embedding vectors
         """
         try:
-            embeddings = []
-            for text in texts:
-                response = self.client.embeddings.create(
-                    model=settings.OPENAI_EMBEDDING_MODEL,
-                    input=text[:8191]  # OpenAI max input size
-                )
-                embeddings.append(response.data[0].embedding)
-            
+            embeddings = self.llm_provider.generate_embeddings(texts)
             logger.info(f"Generated embeddings for {len(texts)} texts")
             return embeddings
         except Exception as e:
@@ -151,7 +142,7 @@ class RAGService:
     
     def _generate_answer(self, query: str, context: str) -> str:
         """
-        Generate answer using GPT with context.
+        Generate answer using LLM provider with context.
         
         Args:
             query: User query
@@ -161,27 +152,8 @@ class RAGService:
             Generated answer
         """
         try:
-            prompt = f"""You are a helpful assistant that answers questions based on provided documents.
-            
-Context from documents:
-{context}
-
-Question: {query}
-
-Please provide a comprehensive answer based on the context above. If the context doesn't contain relevant information, say so."""
-            
-            response = self.client.chat.completions.create(
-                model=settings.OPENAI_GPT_MODEL,
-                messages=[
-                    {"role": "system", "content": "You are a helpful assistant."},
-                    {"role": "user", "content": prompt}
-                ],
-                max_tokens=settings.OPENAI_MAX_TOKENS,
-                temperature=settings.OPENAI_TEMPERATURE
-            )
-            
-            answer = response.choices[0].message.content.strip()
-            logger.info("Generated answer using GPT")
+            answer = self.llm_provider.generate_answer(query, context)
+            logger.info("Generated answer using LLM provider")
             return answer
         except Exception as e:
             logger.error(f"Failed to generate answer: {str(e)}")
@@ -194,8 +166,9 @@ Please provide a comprehensive answer based on the context above. If the context
             return {
                 "total_documents": collection_info["count"],
                 "collection_name": collection_info["name"],
-                "embedding_model": settings.OPENAI_EMBEDDING_MODEL,
-                "gpt_model": settings.OPENAI_GPT_MODEL
+                "llm_provider": settings.LLM_PROVIDER,
+                "embedding_model": self.llm_provider.embedding_model,
+                "chat_model": self.llm_provider.chat_model
             }
         except Exception as e:
             logger.error(f"Failed to get stats: {str(e)}")
